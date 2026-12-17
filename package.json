@@ -1,0 +1,23 @@
+{
+  "name": "wonkka",
+  "version": "1.1.0",
+  "description": "The official TypeScript SDK for the Wonkka API.",
+  "license": "MIT",
+  "homepage": "https://wonkka.app/developers",
+  "repository": "github:senit-labs/wonkka-node",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+  },
+  "files": ["dist", "README.md"],
+  "sideEffects": false,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "tsc -p tsconfig.json"
+  },
+  "devDependencies": { "typescript": "^5.6.0" },
+  "keywords": ["wonkka", "api", "sdk", "whatsapp", "orders", "bookings"]
+}
