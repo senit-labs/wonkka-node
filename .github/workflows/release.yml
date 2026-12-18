@@ -16,9 +16,9 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Refuse a tag that is not v1.2.0 on the default branch
+      - name: Refuse a tag that is not v1.2.1 on the default branch
         run: |
-          test "$GITHUB_REF_NAME" = "v1.2.0"
+          test "$GITHUB_REF_NAME" = "v1.2.1"
           git merge-base --is-ancestor "$GITHUB_SHA" "origin/$DEFAULT_BRANCH"
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -51,7 +51,7 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm publish package/wonkka-*.tgz --provenance --access public --ignore-scripts
+      - run: npm publish ./package/wonkka-*.tgz --provenance --access public --ignore-scripts
       - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes "See CHANGELOG.md for what this version adds."
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,6 +1,6 @@
 {
   "name": "wonkka",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "The official TypeScript SDK for the Wonkka API.",
   "license": "MIT",
   "homepage": "https://wonkka.app/developers",
