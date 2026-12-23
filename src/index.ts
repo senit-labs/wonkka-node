@@ -262,6 +262,8 @@ export type Availability = {
     /** The units free at that time, for a service booked by unit; empty otherwise. */
     resource_ids: Array<string>;
   }>;
+  /** For a rental by dates, the period `rental_starts` counts and prices: the one asked for, or the rental's own. What `POST /bookings` takes as `stay_unit`. Null for a service booked by the hour. */
+  stay_unit: "day" | "night" | "week" | "half_month" | "month" | null;
   /** For a rental by dates (the service's `rental_terms`), the dates it can start on; its `slots` are empty. Lengths go up to 30 unless its minimum or the `stay_units` asked for is longer. Null for a service booked by the hour. */
   rental_starts: Array<{
     /** The date it can start on, in the location's time zone. */
@@ -422,10 +424,12 @@ export type BookingCreate = {
   service_id: string;
   /** When it starts, in ISO 8601. For a rental by dates, any time of the date it starts on, in the location's time zone: its hours are the rental's own. */
   starts_at: string;
-  /** When it ends. Left out, the service's own duration decides. Not read when `stay_units` is sent. */
+  /** When it ends. Left out, the service's own duration decides. Not read when `stay_units` is sent. For a rental by dates, any time of the date it ends on: without `stay_unit`, the booking takes the cheapest of the periods it is sold by that goes exactly from one date to the other. */
   ends_at?: string;
-  /** How many periods, for a rental sold that way (the service's `rental_terms`). Left out, they are counted from `starts_at` to `ends_at` and, without an end, it is the fewest the rental takes. Sent for anything else, the booking is refused. */
+  /** How many periods of `stay_unit`, for a rental by dates (the service's `rental_terms`). Left out, they are counted from `starts_at` to `ends_at` and, without an end, it is the fewest the rental takes. Sent for anything else, the booking is refused. */
   stay_units?: number;
+  /** Which of the periods the rental is sold by: the `unit` of its `rental_terms` or of one in `other_rates`, at that one's price. Left out, it is the rental's own `unit`, or the cheapest that fits when only `ends_at` is sent. Any other, or one sent for a service not rented by dates, is refused. */
+  stay_unit?: "day" | "night" | "week" | "half_month" | "month";
   /** Who attends it. Required when the service needs a professional. */
   professional_id?: string;
   /** The unit it takes, for a service booked by unit. Left out, the first free one is given. */
@@ -3062,7 +3066,7 @@ export type RefundList = {
 };
 
 export type RentalExtend = {
-  /** How many periods to add, for a rental sold that way. Send this or `ends_at`. */
+  /** How many periods to add, of the kind it was booked by (its `stay_unit`), for a rental sold that way. Send this or `ends_at`. */
   added_units?: number;
   /** When it ends now, in ISO 8601: one of the ends `GET /bookings/{id}/extension` lists. The end the booking already has changes nothing, so sending this again is safe. */
   ends_at?: string;
@@ -3087,6 +3091,32 @@ export type RentalExtension = {
   }>;
 };
 
+/** Another period a rental is sold by, at its own price. */
+export type RentalRate = {
+  /** What one period of this rate is. Neither the rental's own `unit` nor another rate's. */
+  unit: "day" | "night" | "week" | "half_month" | "month";
+  price: Money;
+  /** The fewest periods it is rented for. */
+  min_units: number;
+  /** The most periods it is rented for; null: no limit of its own, up to 90 days or nights, 52 weeks, 24 half months or 12 months. */
+  max_units: number | null;
+};
+
+export type RentalRateWrite = {
+  /** What one period of this rate is. Neither the rental's own `unit` nor another rate's. */
+  unit: "day" | "night" | "week" | "half_month" | "month";
+  /** What one period of this rate costs, in the minor unit. */
+  price: {
+    amount: number;
+    /** Must be the workspace's currency. */
+    currency: string;
+  };
+  /** The fewest periods it is rented for. Left out, 1. */
+  min_units?: number;
+  /** The most periods it is rented for. Left out or null, no limit of its own: up to 90 days or nights, 52 weeks, 24 half months or 12 months. */
+  max_units?: number | null;
+};
+
 /** How a rental sold by dates works. */
 export type RentalTerms = {
   /** What one period is, and what the price is for: a `day` (a bike, a car), a `night` (a cabin), a `week`, a `half_month` of 15 days or a `month`, from a date to the same one of the next month (a parking space). */
@@ -3101,6 +3131,8 @@ export type RentalTerms = {
   max_units: number | null;
   /** Whether it only starts and ends while the location is open. */
   within_hours: boolean;
+  /** The other periods it is sold by, each at its own price; empty when it is sold only by its `unit`. */
+  other_rates: Array<RentalRate>;
 };
 
 export type RentalTermsWrite = {
@@ -3116,6 +3148,8 @@ export type RentalTermsWrite = {
   max_units?: number | null;
   /** Whether it only starts and ends while the location is open. `false` for a place that takes guests on a day its desk is closed. Left out, `true`. */
   within_hours?: boolean;
+  /** The other periods it is sold by, each at its own price: a bed by the night that is also rented by the week and by the month. They share its hours and its units. The list replaces the saved one, and an empty one removes them. Left out, the saved ones stay, except one with the `unit` you send as the rental's own. */
+  other_rates?: Array<RentalRateWrite>;
 };
 
 /** Something customers book a time for. */
@@ -3143,7 +3177,7 @@ export type Service = {
   duration_minutes: number | null;
   /** Set when it is rented by dates: it is booked by dates (`rental_starts` of its availability, `stay_units` of a booking) and not by the hour. Null for an appointment or a rental by the hour. */
   rental_terms: RentalTerms | null;
-  /** What it costs. With `rental_terms`, what one period costs. */
+  /** What it costs. With `rental_terms`, what one period of its `unit` costs; the ones in `other_rates` have their own price. */
   price: Money | null;
   /** The next list price the business scheduled, which a booking for that day or later already pays. Null when none is scheduled. */
   scheduled_price: {
@@ -3228,13 +3262,13 @@ export type ServiceWrite = {
   description?: string;
   /** How long a booking of it lasts. Required to create a service. A rental by dates (`rental_terms`) does not need it. */
   duration_minutes?: number;
-  /** The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period. */
+  /** The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period of its `unit`; the ones in `other_rates` have their own. */
   price?: {
     amount: number;
     /** Must be the workspace's currency. */
     currency: string;
   };
-  /** Set to rent it by dates instead of by the hour: a cabin, a car. The object replaces the terms the rental had. `null` goes back to renting it by the hour and needs `duration_minutes`. Left out, nothing changes. Bookings already made stay as they are. */
+  /** Set to rent it by dates instead of by the hour: a cabin, a car. The object replaces the terms the rental had, except `other_rates`, which stay when they are left out. `null` goes back to renting it by the hour and needs `duration_minutes`. Left out, nothing changes. Bookings already made stay as they are. */
   rental_terms?: RentalTermsWrite | null;
   /** `false` withdraws the service: it can no longer be booked, and its history stays. `true` brings it back. */
   active?: boolean;
@@ -3917,7 +3951,7 @@ export class Wonkka {
     syncServices: (body: ServiceSyncRequest, query: { location_id?: string } = {}): Promise<ServiceSync> =>
       this.#client.request("POST", "/services/batch", { body, query }),
     /** Retrieve a service's free times. */
-    retrieveServiceAvailability: (id: string, query: { date?: string; date_from?: string; date_to?: string; professional_id?: string; stay_units?: number } = {}): Promise<Availability> =>
+    retrieveServiceAvailability: (id: string, query: { date?: string; date_from?: string; date_to?: string; professional_id?: string; stay_units?: number; stay_unit?: "day" | "night" | "week" | "half_month" | "month" } = {}): Promise<Availability> =>
       this.#client.request("GET", `/services/${pathId(id)}/availability`, { query }),
     /** List professionals. */
     listProfessionals: (query: { limit?: number; cursor?: string; location_id?: string } = {}): Promise<ProfessionalList> =>
