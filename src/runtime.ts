@@ -22,7 +22,7 @@ export type WonkkaOptions = {
   maxRetries?: number;
 };
 
-export const VERSION = "1.5.0";
+export const VERSION = "1.5.1";
 
 /** The statuses that say "send it again": nothing was wrong with the request. */
 const RETRYABLE = new Set([408, 429, 500, 502, 503, 504]);
