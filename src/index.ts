@@ -262,6 +262,21 @@ export type Availability = {
     /** The units free at that time, for a service booked by unit; empty otherwise. */
     resource_ids: Array<string>;
   }>;
+  /** For a rental by dates (the service's `rental_terms`), the dates it can start on; its `slots` are empty. Lengths go up to 30 unless its minimum or the `stay_units` asked for is longer. Null for a service booked by the hour. */
+  rental_starts: Array<{
+    /** The date it can start on, in the location's time zone. */
+    date: string;
+    /** When it is handed over that day: what `POST /bookings` takes as `starts_at`. */
+    starts_at: string;
+    /** Each length it can be rented for from that date, with its list price for all of it. It may skip one: one night can be taken or end on a closed day while two are fine. */
+    lengths: Array<{
+      /** How many periods: what `POST /bookings` takes as `stay_units`. */
+      stay_units: number;
+      /** A moment in UTC, in ISO 8601. */
+      ends_at: string;
+      price: Money;
+    }>;
+  }> | null;
 };
 
 /** A stretch of time the agenda takes no bookings in: a closure of the location, or time off of a professional or a unit. */
@@ -350,6 +365,10 @@ export type Booking = {
   starts_at: string;
   /** A moment in UTC, in ISO 8601. */
   ends_at: string;
+  /** What a rental by dates was booked in; null for any other booking. */
+  stay_unit: "day" | "night" | "week" | "half_month" | "month" | null;
+  /** How many periods it was booked for; null for any other booking. */
+  stay_units: number | null;
   customer: {
     id: string;
     external_id: string | null;
@@ -401,10 +420,12 @@ export type BookingCreate = {
   /** Who comes, when it is not the customer who books, such as their son. The team sees the name on the booking, and the records the business asks for are that person's. The confirmation and the payment stay the customer's. */
   attendee_name?: string;
   service_id: string;
-  /** When it starts, in ISO 8601. */
+  /** When it starts, in ISO 8601. For a rental by dates, any time of the date it starts on, in the location's time zone: its hours are the rental's own. */
   starts_at: string;
-  /** When it ends. Left out, the service's own duration decides. */
+  /** When it ends. Left out, the service's own duration decides. Not read when `stay_units` is sent. */
   ends_at?: string;
+  /** How many periods, for a rental sold that way (the service's `rental_terms`). Left out, they are counted from `starts_at` to `ends_at` and, without an end, it is the fewest the rental takes. Sent for anything else, the booking is refused. */
+  stay_units?: number;
   /** Who attends it. Required when the service needs a professional. */
   professional_id?: string;
   /** The unit it takes, for a service booked by unit. Left out, the first free one is given. */
@@ -529,7 +550,7 @@ export type BookingRepeatPreviewCreate = {
 };
 
 export type BookingReschedule = {
-  /** When it starts now, in ISO 8601. The booking keeps its length. */
+  /** When it starts now, in ISO 8601. The booking keeps its length. A rental by dates moves to that date, in the location's time zone, and keeps its hours too. */
   starts_at: string;
   /** Who attends it now. Left out, the same person. */
   professional_id?: string;
@@ -1389,7 +1410,7 @@ export type EnrollmentPayment = {
 /** Why a request failed. */
 export type Error = {
   /** A stable identifier for the error. Branch on this, never on `message`. */
-  code: "auth.missing_key" | "auth.invalid_key" | "auth.revoked_key" | "auth.expired_key" | "auth.invalid_token" | "auth.insufficient_scope" | "location.required" | "location.not_found" | "location.forbidden" | "product.not_found" | "product.cannot_delete" | "product.stock_not_counted" | "product.stock_out_of_range" | "product_option.rejected" | "advanced_catalog.required" | "discount_code.rejected" | "order.undo_expired" | "order.cannot_reschedule" | "order.cannot_delay" | "order.not_found" | "booking.rejected" | "booking.cannot_cancel" | "booking.cannot_reschedule" | "booking.attendance_rejected" | "professional.not_found" | "block.not_found" | "block.rejected" | "assistant_knowledge.rejected" | "hours_change.not_found" | "hours_change.rejected" | "bookings.not_enabled" | "service.not_found" | "class.not_found" | "enrollment.not_found" | "gift_card.not_found" | "gift_card.rejected" | "membership.not_found" | "enrollment.rejected" | "enrollment.cannot_cancel" | "classes.not_enabled" | "membership.rejected" | "membership.cannot_cancel" | "work_orders.not_enabled" | "work_order.not_found" | "work_order.rejected" | "work_order.stale" | "work_order.payment_rejected" | "work_order_item.not_found" | "work_order_stage.not_found" | "asset.not_found" | "asset.rejected" | "memberships.not_enabled" | "membership.cannot_pause" | "membership.cannot_resume" | "membership.cannot_renew" | "membership.schedule_rejected" | "membership.benefit_rejected" | "class.cannot_cancel" | "enrollment.cannot_move" | "enrollment.attendance_rejected" | "records.not_enabled" | "record_type.not_found" | "record_request.not_found" | "record_request.rejected" | "access.not_enabled" | "access_check.not_found" | "check_in.rejected" | "booking.not_found" | "order.cannot_move" | "order.changed" | "order.rejected" | "order.cannot_change" | "order.payment_rejected" | "payments.not_enabled" | "api_key.owner_missing" | "webhook.invalid_url" | "webhook_endpoint.not_found" | "webhook_endpoint.limit_reached" | "webhook_endpoint.disabled" | "webhook_delivery.not_found" | "webhook_delivery.already_delivered" | "webhook_delivery.in_progress" | "quote.not_found" | "payment.not_found" | "payment.rejected" | "booking.payment_rejected" | "enrollment.payment_rejected" | "live_charge.not_found" | "live_charge.rejected" | "refund.not_found" | "refund.rejected" | "dispute.not_found" | "membership.coupon_rejected" | "invoice.not_found" | "customer.not_found" | "customer.phone_taken" | "customer.document_taken" | "customer.identity_conflict" | "conversation.not_found" | "conversations.not_available" | "conversation.window_closed" | "conversation.held_by_other" | "conversation.send_failed" | "conversation.rejected" | "commerce.not_enabled" | "counter.not_enabled" | "cash_shift.not_found" | "option_answer.not_found" | "request.invalid" | "request.invalid_json" | "request.unsupported_media_type" | "request.too_large" | "request.invalid_cursor" | "request.not_found" | "request.method_not_allowed" | "idempotency.invalid_key" | "idempotency.key_reused" | "idempotency.in_progress" | "rate_limit.exceeded" | "server.error";
+  code: "auth.missing_key" | "auth.invalid_key" | "auth.revoked_key" | "auth.expired_key" | "auth.invalid_token" | "auth.insufficient_scope" | "location.required" | "location.not_found" | "location.forbidden" | "product.not_found" | "product.cannot_delete" | "product.stock_not_counted" | "product.stock_out_of_range" | "product_option.rejected" | "advanced_catalog.required" | "discount_code.rejected" | "order.undo_expired" | "order.cannot_reschedule" | "order.cannot_delay" | "order.not_found" | "booking.rejected" | "booking.cannot_cancel" | "booking.cannot_reschedule" | "booking.cannot_extend" | "booking.attendance_rejected" | "professional.not_found" | "block.not_found" | "block.rejected" | "assistant_knowledge.rejected" | "hours_change.not_found" | "hours_change.rejected" | "bookings.not_enabled" | "service.not_found" | "class.not_found" | "enrollment.not_found" | "gift_card.not_found" | "gift_card.rejected" | "membership.not_found" | "enrollment.rejected" | "enrollment.cannot_cancel" | "classes.not_enabled" | "membership.rejected" | "membership.cannot_cancel" | "work_orders.not_enabled" | "work_order.not_found" | "work_order.rejected" | "work_order.stale" | "work_order.payment_rejected" | "work_order_item.not_found" | "work_order_stage.not_found" | "asset.not_found" | "asset.rejected" | "memberships.not_enabled" | "membership.cannot_pause" | "membership.cannot_resume" | "membership.cannot_renew" | "membership.schedule_rejected" | "membership.benefit_rejected" | "class.cannot_cancel" | "enrollment.cannot_move" | "enrollment.attendance_rejected" | "records.not_enabled" | "record_type.not_found" | "record_request.not_found" | "record_request.rejected" | "access.not_enabled" | "access_check.not_found" | "check_in.rejected" | "booking.not_found" | "order.cannot_move" | "order.changed" | "order.rejected" | "order.cannot_change" | "order.payment_rejected" | "payments.not_enabled" | "api_key.owner_missing" | "webhook.invalid_url" | "webhook_endpoint.not_found" | "webhook_endpoint.limit_reached" | "webhook_endpoint.disabled" | "webhook_delivery.not_found" | "webhook_delivery.already_delivered" | "webhook_delivery.in_progress" | "quote.not_found" | "payment.not_found" | "payment.rejected" | "booking.payment_rejected" | "enrollment.payment_rejected" | "live_charge.not_found" | "live_charge.rejected" | "refund.not_found" | "refund.rejected" | "dispute.not_found" | "membership.coupon_rejected" | "invoice.not_found" | "customer.not_found" | "customer.phone_taken" | "customer.document_taken" | "customer.identity_conflict" | "conversation.not_found" | "conversations.not_available" | "conversation.window_closed" | "conversation.held_by_other" | "conversation.send_failed" | "conversation.rejected" | "commerce.not_enabled" | "counter.not_enabled" | "cash_shift.not_found" | "option_answer.not_found" | "request.invalid" | "request.invalid_json" | "request.unsupported_media_type" | "request.too_large" | "request.invalid_cursor" | "request.not_found" | "request.method_not_allowed" | "idempotency.invalid_key" | "idempotency.key_reused" | "idempotency.in_progress" | "rate_limit.exceeded" | "server.error";
   /** What went wrong and how to fix it, for a developer. */
   message: string;
   /** Send this to support to have the request traced. */
@@ -3040,6 +3061,63 @@ export type RefundList = {
   next_cursor: string | null;
 };
 
+export type RentalExtend = {
+  /** How many periods to add, for a rental sold that way. Send this or `ends_at`. */
+  added_units?: number;
+  /** When it ends now, in ISO 8601: one of the ends `GET /bookings/{id}/extension` lists. The end the booking already has changes nothing, so sending this again is safe. */
+  ends_at?: string;
+  /** Whether the customer is told on WhatsApp. Left out, they are. */
+  notify_customer?: boolean;
+};
+
+/** Until when a rental can be kept, and what that costs. */
+export type RentalExtension = {
+  object: "rental_extension";
+  booking_id: string;
+  /** When the rental ends now. */
+  ends_at: string;
+  /** Every end it can be kept until, soonest first; empty when its unit is taken right after. */
+  options: Array<{
+    /** When it would end: what `POST /bookings/{id}/extend` takes as `ends_at`. */
+    ends_at: string;
+    /** How many periods that adds; null for a rental by the hour. */
+    added_units: number | null;
+    /** What that adds to the booking's total. */
+    price: Money;
+  }>;
+};
+
+/** How a rental sold by dates works. */
+export type RentalTerms = {
+  /** What one period is, and what the price is for: a `day` (a bike, a car), a `night` (a cabin), a `week`, a `half_month` of 15 days or a `month`, from a date to the same one of the next month (a parking space). */
+  unit: "day" | "night" | "week" | "half_month" | "month";
+  /** When it is handed over on its first day, as `HH:MM` in the location's time zone. */
+  start_time: string;
+  /** When it comes back, as `HH:MM`. No later than `start_time`, it ends on the date its last period is complete: one night, the next day; one month from the 5th, the 5th. Later than `start_time`, on the date before: one day comes back the same day. By the night it is never later. */
+  end_time: string;
+  /** The fewest periods it is rented for. */
+  min_units: number;
+  /** The most periods it is rented for; null: no limit of its own, up to 90 days or nights, 52 weeks, 24 half months or 12 months. */
+  max_units: number | null;
+  /** Whether it only starts and ends while the location is open. */
+  within_hours: boolean;
+};
+
+export type RentalTermsWrite = {
+  /** What one period is, and what the price is for: a `day` (a bike, a car), a `night` (a cabin), a `week`, a `half_month` of 15 days or a `month`, from a date to the same one of the next month (a parking space). */
+  unit: "day" | "night" | "week" | "half_month" | "month";
+  /** When it is handed over on its first day, as `HH:MM` in the location's time zone. */
+  start_time: string;
+  /** When it comes back, as `HH:MM`. No later than `start_time`, it ends on the date its last period is complete: one night, the next day; one month from the 5th, the 5th. Later than `start_time`, on the date before: one day comes back the same day. By the night it is never later. */
+  end_time: string;
+  /** The fewest periods it is rented for. Left out, 1. */
+  min_units?: number;
+  /** The most periods it is rented for. Left out or null, no limit of its own: up to 90 days or nights, 52 weeks, 24 half months or 12 months. */
+  max_units?: number | null;
+  /** Whether it only starts and ends while the location is open. `false` for a place that takes guests on a day its desk is closed. Left out, `true`. */
+  within_hours?: boolean;
+};
+
 /** Something customers book a time for. */
 export type Service = {
   id: string;
@@ -3047,7 +3125,7 @@ export type Service = {
   location_id: string;
   /** Your own code for the service, when it has one. Unique in the location. Use it to address the service as `ext:<external_id>`. */
   external_id: string | null;
-  /** An appointment with the business, or something it rents out by the hour. */
+  /** An appointment with the business, or something it rents out. */
   kind: "appointment" | "rental";
   name: string;
   /** Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each. */
@@ -3061,8 +3139,11 @@ export type Service = {
     id: string;
     name: string;
   } | null;
-  /** How long a booking of it lasts. */
+  /** How long a booking of it lasts. 1440 for a rental by dates: `rental_terms` says how it is sold. */
   duration_minutes: number | null;
+  /** Set when it is rented by dates: it is booked by dates (`rental_starts` of its availability, `stay_units` of a booking) and not by the hour. Null for an appointment or a rental by the hour. */
+  rental_terms: RentalTerms | null;
+  /** What it costs. With `rental_terms`, what one period costs. */
   price: Money | null;
   /** The next list price the business scheduled, which a booking for that day or later already pays. Null when none is scheduled. */
   scheduled_price: {
@@ -3129,7 +3210,7 @@ export type ServiceSyncResult = {
   /** The service's id in Wonkka; null when it was skipped. */
   id: string | null;
   status: "created" | "updated" | "skipped";
-  /** Why it was skipped. `name_duration_and_price_required`: the code is new and a service cannot be created without the three. `kind_cannot_change`: the `kind` sent is not the service's own. `external_id_taken`: something else of the location's catalog (a product, a class or a plan) already has that code. `rejected`: the business's own rules refused it; `detail` says why. */
+  /** Why it was skipped. `name_duration_and_price_required`: the code is new and a service cannot be created without the three (a rental by dates needs no duration). `kind_cannot_change`: the `kind` sent is not the service's own. `external_id_taken`: something else of the location's catalog (a product, a class or a plan) already has that code. `rejected`: the business's own rules refused it; `detail` says why. */
   reason: "name_duration_and_price_required" | "kind_cannot_change" | "external_id_taken" | "rejected" | null;
   /** With `rejected`, why, in the workspace's language and as the panel says it. With `created` or `updated`, set only when the service was saved but could not be withdrawn or brought back: why `active` was left as it was. Null otherwise. */
   detail: string | null;
@@ -3138,21 +3219,23 @@ export type ServiceSyncResult = {
 export type ServiceWrite = {
   /** Your own code for the service. It decides which service is updated; a new code creates one. */
   external_id: string;
-  /** What a new service is: an appointment (the default) or something rented by the hour. A service never changes kind. */
+  /** What a new service is: an appointment (the default) or something rented out, which one sent with `rental_terms` always is. A service never changes kind. */
   kind?: "appointment" | "rental";
   /** Required to create a service. */
   name?: string;
   /** Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each. The list replaces the one stored, without repeats or the name itself; send it empty to clear them. Left out, they stay as they are. */
   alternate_names?: Array<string>;
   description?: string;
-  /** How long a booking of it lasts. Required to create a service. */
+  /** How long a booking of it lasts. Required to create a service. A rental by dates (`rental_terms`) does not need it. */
   duration_minutes?: number;
-  /** The list price, in the minor unit. Required to create a service. */
+  /** The list price, in the minor unit. Required to create a service. With `rental_terms`, it is the price of one period. */
   price?: {
     amount: number;
     /** Must be the workspace's currency. */
     currency: string;
   };
+  /** Set to rent it by dates instead of by the hour: a cabin, a car. The object replaces the terms the rental had. `null` goes back to renting it by the hour and needs `duration_minutes`. Left out, nothing changes. Bookings already made stay as they are. */
+  rental_terms?: RentalTermsWrite | null;
   /** `false` withdraws the service: it can no longer be booked, and its history stays. `true` brings it back. */
   active?: boolean;
   /** Whether a booking must say who attends it. The location needs at least one professional for it. */
@@ -3794,6 +3877,12 @@ export class Wonkka {
     /** Reschedule a booking. */
     reschedule: (id: string, body: BookingReschedule): Promise<Booking> =>
       this.#client.request("POST", `/bookings/${pathId(id)}/reschedule`, { body }),
+    /** Retrieve how long a rental can be kept. */
+    retrieveRentalExtension: (id: string): Promise<RentalExtension> =>
+      this.#client.request("GET", `/bookings/${pathId(id)}/extension`),
+    /** Extend a rental. */
+    extendRental: (id: string, body: RentalExtend): Promise<Booking> =>
+      this.#client.request("POST", `/bookings/${pathId(id)}/extend`, { body }),
     /** Mark a booking's attendance. */
     markAttendance: (id: string, body: BookingAttendance): Promise<Booking> =>
       this.#client.request("POST", `/bookings/${pathId(id)}/attendance`, { body }),
@@ -3828,7 +3917,7 @@ export class Wonkka {
     syncServices: (body: ServiceSyncRequest, query: { location_id?: string } = {}): Promise<ServiceSync> =>
       this.#client.request("POST", "/services/batch", { body, query }),
     /** Retrieve a service's free times. */
-    retrieveServiceAvailability: (id: string, query: { date?: string; date_from?: string; date_to?: string; professional_id?: string } = {}): Promise<Availability> =>
+    retrieveServiceAvailability: (id: string, query: { date?: string; date_from?: string; date_to?: string; professional_id?: string; stay_units?: number } = {}): Promise<Availability> =>
       this.#client.request("GET", `/services/${pathId(id)}/availability`, { query }),
     /** List professionals. */
     listProfessionals: (query: { limit?: number; cursor?: string; location_id?: string } = {}): Promise<ProfessionalList> =>
