@@ -379,6 +379,14 @@ export type Booking = {
   } | null;
   /** Who comes, when it is not the customer who booked. */
   attendee_name: string | null;
+  /** Where the business goes, for a service it gives at the customer's address. Null when the customer comes to the business. */
+  visit: {
+    address: string;
+    /** How to find or enter it: the floor, the doorbell. */
+    details: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  } | null;
   /** Whether the customer came, as the team marked it once the time started. Null while nobody said: it is not a no-show by default. */
   attendance: "attended" | "no_show" | null;
   /** When the customer confirmed they are coming, from a reminder. Null until they do, and again when the booking moves to another time. */
@@ -422,6 +430,14 @@ export type BookingCreate = {
   /** Who comes, when it is not the customer who books, such as their son. The team sees the name on the booking, and the records the business asks for are that person's. The confirmation and the payment stay the customer's. */
   attendee_name?: string;
   service_id: string;
+  /** Where the business goes. Required when the service's `place` is `customer`, and not read for any other. The zones the business serves bind only what customers book on their own, so check them before booking. */
+  visit?: {
+    address: string;
+    /** How to find or enter it: the floor, the doorbell. */
+    details?: string;
+    latitude?: number;
+    longitude?: number;
+  };
   /** When it starts, in ISO 8601. For a rental by dates, any time of the date it starts on, in the location's time zone: its hours are the rental's own. */
   starts_at: string;
   /** When it ends. Left out, the service's own duration decides. Not read when `stay_units` is sent. For a rental by dates, any time of the date it ends on: without `stay_unit`, the booking takes the cheapest of the periods it is sold by that goes exactly from one date to the other. */
@@ -3317,6 +3333,8 @@ export type Service = {
   name: string;
   /** Other names customers use for it; the WhatsApp assistant understands them and its search finds it by them. Up to 8, 40 characters each. */
   alternate_names: Array<string>;
+  /** Where it is given: `business`, the customer comes; `customer`, the business goes to the customer's address, which `createBooking` then asks for in `visit`. */
+  place: "business" | "customer";
   /** Whether customers can book it now: false once it is switched off or left without a price. Lists return only bookable services; an event's data may carry one that is not. */
   bookable: boolean;
   description: string | null;
@@ -3916,7 +3934,7 @@ export type WorkOrder = {
   stage: {
     id: string;
     name: string;
-    kind: "received" | "diagnosis" | "quote" | "in_progress" | "waiting" | "ready" | "delivered" | "canceled";
+    kind: "requested" | "received" | "diagnosis" | "quote" | "in_progress" | "waiting" | "ready" | "delivered" | "canceled";
   };
   /** Goes up by one on every stage move. Send it to `POST /work-orders/{id}/move` so a move never overwrites a newer one. */
   revision: number;
@@ -3931,7 +3949,7 @@ export type WorkOrder = {
     title: string;
     kind: string;
   };
-  /** The drop-off booking, when there was one. */
+  /** The booking it came with: the drop-off, or the visit to the customer. */
   booking_id: string | null;
   /** The asset's reading at this visit. */
   reading: number | null;
@@ -4083,8 +4101,8 @@ export type WorkOrderStage = {
   object: "work_order_stage";
   location_id: string;
   name: string;
-  /** What the stage means. `ready` is the one the customer is told to pick up from, `delivered` closes the work order once picked up and `canceled` closes it without the work. */
-  kind: "received" | "diagnosis" | "quote" | "in_progress" | "waiting" | "ready" | "delivered" | "canceled";
+  /** What the stage means. `requested` holds what customers asked for in the chat until the team takes it, `ready` is the one with the work done (the customer is told to pick up, unless the team works at the customer's), `delivered` closes the work order and `canceled` closes it without the work. */
+  kind: "requested" | "received" | "diagnosis" | "quote" | "in_progress" | "waiting" | "ready" | "delivered" | "canceled";
   /** Whether the customer is told on WhatsApp when a work order enters it. */
   notifies_customer: boolean;
   /** Its place on the board, from 0 on the left. */
