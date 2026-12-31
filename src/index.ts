@@ -62,11 +62,11 @@ export type Account = {
     site_url: string | null;
   };
   /** What the workspace has switched on in the locations the key reaches. An endpoint of a module that is off answers with its `*.not_enabled` error. */
-  modules: Array<"reservations" | "rentals" | "classes" | "memberships" | "access" | "commerce" | "counter" | "work_orders" | "records" | "payments" | "staff" | "resources" | "analytics" | "advanced_catalog" | "satisfaction_surveys" | "automatic_printing" | "electronic_invoicing">;
+  modules: Array<"reservations" | "rentals" | "classes" | "memberships" | "access" | "commerce" | "counter" | "dining" | "work_orders" | "records" | "payments" | "staff" | "resources" | "analytics" | "advanced_catalog" | "satisfaction_surveys" | "automatic_printing" | "electronic_invoicing">;
   api_key: {
     id: string;
     name: string;
-    scopes: Array<"locations:read" | "products:read" | "products:write" | "customers:read" | "customers:write" | "customers.notes:read" | "customers.notes:write" | "records:read" | "records:write" | "conversations:read" | "conversations:write" | "messages:read" | "surveys:read" | "assistant.knowledge:read" | "assistant.knowledge:write" | "orders:read" | "orders:write" | "bookings:read" | "bookings:write" | "services:write" | "classes:read" | "classes:write" | "memberships:read" | "memberships:write" | "work_orders:read" | "work_orders:write" | "access:read" | "access:write" | "payments:read" | "payments:write" | "refunds:write" | "invoices:read" | "events:read" | "webhooks:read" | "webhooks:write">;
+    scopes: Array<"locations:read" | "products:read" | "products:write" | "customers:read" | "customers:write" | "customers.notes:read" | "customers.notes:write" | "records:read" | "records:write" | "conversations:read" | "conversations:write" | "messages:read" | "surveys:read" | "assistant.knowledge:read" | "assistant.knowledge:write" | "orders:read" | "orders:write" | "bookings:read" | "bookings:write" | "services:write" | "classes:read" | "classes:write" | "memberships:read" | "memberships:write" | "work_orders:read" | "work_orders:write" | "dining:read" | "dining:write" | "access:read" | "access:write" | "payments:read" | "payments:write" | "refunds:write" | "invoices:read" | "events:read" | "webhooks:read" | "webhooks:write">;
     /** The only location the key reaches, or null when it reaches all. */
     location_id: string | null;
   };
@@ -1163,6 +1163,102 @@ export type DeliveryOptions = {
   }>;
 };
 
+/** How a location's dining room works. */
+export type DiningSettings = {
+  object: "dining_settings";
+  location_id: string;
+  /** The location's time zone, which its hours are read in. */
+  timezone: string;
+  /** What each person who pays it is charged with a table's first order. Null when none is charged. Wonkka adds it by itself: never send it as an item. */
+  cover: {
+    name: string;
+    price: Money;
+    note: string | null;
+  } | null;
+  /** Whether an order a diner sends from the table's QR is paid before it goes to the kitchen. */
+  pay_ahead: boolean;
+  tips: {
+    /** Whether a tip is suggested when a table is charged. */
+    suggested: boolean;
+    /** The percentages suggested, none of them chosen. */
+    percents: Array<number>;
+    /** The least a tip must be, where the country's law sets one: a payment with less is refused. Null elsewhere. */
+    minimum_percent: number | null;
+  };
+  /** Whether the kitchen takes orders now. Null when it keeps no hours of its own. */
+  kitchen: {
+    open: boolean;
+    /** When it stops taking orders, or takes them again. Null when that is not known. */
+    changes_at: string | null;
+  } | null;
+  /** Who serves tables, for a bill and its tips. */
+  waiters: Array<{
+    id: string;
+    name: string;
+  }>;
+  /** The parts of the room with tables. */
+  areas: Array<{
+    id: string;
+    name: string;
+    outdoors: boolean;
+    covered: boolean;
+    heated: boolean;
+    /** Whether a customer may ask to sit there. */
+    bookable: boolean;
+  }>;
+  reservations: {
+    /** Whether customers can reserve a table. */
+    enabled: boolean;
+    /** How long a table is kept for whoever reserved it. */
+    duration_minutes: number;
+    /** The largest group that reserves on its own; the team arranges a bigger one. */
+    max_guests: number;
+    /** How long before it a time can still be reserved. */
+    notice_minutes: number;
+    /** How many days ahead a table can be reserved. */
+    days_ahead: number;
+    /** What the business asks per person to keep a table, taken off the bill. Null when it asks nothing. */
+    deposit_per_guest: Money | null;
+    /** A customer who cancels this many hours before gets the deposit back. Null: it is not returned. */
+    refund_hours: number | null;
+  };
+};
+
+/** A table of the dining room. */
+export type DiningTable = {
+  id: string;
+  object: "table";
+  location_id: string;
+  /** Its name or number, as the team and its QR say it. */
+  name: string;
+  /** How many people it sits. */
+  seats: number;
+  floor: {
+    id: string;
+    name: string;
+  };
+  /** The part of the room it is in: a zone, the bar, or its floor when it is in none. Null when nothing says. */
+  area: {
+    id: string;
+    name: string;
+  } | null;
+  /** What it needs now, the most urgent first: `new_order` has an order nobody accepted, `calling` asked for someone, `bill_requested` asked for the bill, `ready` has dishes to bring, `taken` is in use and needs nothing, and `free` has no open bill. */
+  status: "free" | "taken" | "new_order" | "calling" | "bill_requested" | "ready";
+  /** Its open bill. Null while it is free. */
+  bill_id: string | null;
+  /** The next reservation the team gave this table, when it is within three hours. */
+  next_reservation_id: string | null;
+  /** The digital menu for this table, which its QR opens: an order sent from it goes on the table's bill. Null when the business has no site. */
+  menu_url: string | null;
+};
+
+export type DiningTableList = {
+  object: "list";
+  data: Array<DiningTable>;
+  /** Send it as `cursor` to read the next page. Null on the last page. */
+  next_cursor: string | null;
+};
+
 /** A code a customer types to get a discount. */
 export type DiscountCode = {
   id: string;
@@ -1414,7 +1510,7 @@ export type EnrollmentPayment = {
 /** Why a request failed. */
 export type Error = {
   /** A stable identifier for the error. Branch on this, never on `message`. */
-  code: "auth.missing_key" | "auth.invalid_key" | "auth.revoked_key" | "auth.expired_key" | "auth.invalid_token" | "auth.insufficient_scope" | "location.required" | "location.not_found" | "location.forbidden" | "product.not_found" | "product.cannot_delete" | "product.stock_not_counted" | "product.stock_out_of_range" | "product_option.rejected" | "advanced_catalog.required" | "discount_code.rejected" | "order.undo_expired" | "order.cannot_reschedule" | "order.cannot_delay" | "order.not_found" | "booking.rejected" | "booking.cannot_cancel" | "booking.cannot_reschedule" | "booking.cannot_extend" | "booking.attendance_rejected" | "professional.not_found" | "block.not_found" | "block.rejected" | "assistant_knowledge.rejected" | "hours_change.not_found" | "hours_change.rejected" | "bookings.not_enabled" | "service.not_found" | "class.not_found" | "enrollment.not_found" | "gift_card.not_found" | "gift_card.rejected" | "membership.not_found" | "enrollment.rejected" | "enrollment.cannot_cancel" | "classes.not_enabled" | "membership.rejected" | "membership.cannot_cancel" | "work_orders.not_enabled" | "work_order.not_found" | "work_order.rejected" | "work_order.stale" | "work_order.payment_rejected" | "work_order_item.not_found" | "work_order_stage.not_found" | "asset.not_found" | "asset.rejected" | "memberships.not_enabled" | "membership.cannot_pause" | "membership.cannot_resume" | "membership.cannot_renew" | "membership.schedule_rejected" | "membership.benefit_rejected" | "class.cannot_cancel" | "enrollment.cannot_move" | "enrollment.attendance_rejected" | "records.not_enabled" | "record_type.not_found" | "record_request.not_found" | "record_request.rejected" | "access.not_enabled" | "access_check.not_found" | "check_in.rejected" | "booking.not_found" | "order.cannot_move" | "order.changed" | "order.rejected" | "order.cannot_change" | "order.payment_rejected" | "payments.not_enabled" | "api_key.owner_missing" | "webhook.invalid_url" | "webhook_endpoint.not_found" | "webhook_endpoint.limit_reached" | "webhook_endpoint.disabled" | "webhook_delivery.not_found" | "webhook_delivery.already_delivered" | "webhook_delivery.in_progress" | "quote.not_found" | "payment.not_found" | "payment.rejected" | "booking.payment_rejected" | "enrollment.payment_rejected" | "live_charge.not_found" | "live_charge.rejected" | "refund.not_found" | "refund.rejected" | "dispute.not_found" | "membership.coupon_rejected" | "invoice.not_found" | "customer.not_found" | "customer.phone_taken" | "customer.document_taken" | "customer.identity_conflict" | "conversation.not_found" | "conversations.not_available" | "conversation.window_closed" | "conversation.held_by_other" | "conversation.send_failed" | "conversation.rejected" | "commerce.not_enabled" | "counter.not_enabled" | "cash_shift.not_found" | "option_answer.not_found" | "request.invalid" | "request.invalid_json" | "request.unsupported_media_type" | "request.too_large" | "request.invalid_cursor" | "request.not_found" | "request.method_not_allowed" | "idempotency.invalid_key" | "idempotency.key_reused" | "idempotency.in_progress" | "rate_limit.exceeded" | "server.error";
+  code: "auth.missing_key" | "auth.invalid_key" | "auth.revoked_key" | "auth.expired_key" | "auth.invalid_token" | "auth.insufficient_scope" | "location.required" | "location.not_found" | "location.forbidden" | "product.not_found" | "product.cannot_delete" | "product.stock_not_counted" | "product.stock_out_of_range" | "product_option.rejected" | "advanced_catalog.required" | "discount_code.rejected" | "order.undo_expired" | "order.cannot_reschedule" | "order.cannot_delay" | "order.not_found" | "booking.rejected" | "booking.cannot_cancel" | "booking.cannot_reschedule" | "booking.cannot_extend" | "booking.attendance_rejected" | "professional.not_found" | "block.not_found" | "block.rejected" | "assistant_knowledge.rejected" | "hours_change.not_found" | "dining.not_enabled" | "table_bill.not_found" | "table_bill.closed" | "table_bill.rejected" | "table_bill.order_rejected" | "table_bill.payment_rejected" | "table_bill.cannot_close" | "table_reservation.not_found" | "table_reservation.rejected" | "table_reservation.cannot_cancel" | "hours_change.rejected" | "bookings.not_enabled" | "service.not_found" | "class.not_found" | "enrollment.not_found" | "gift_card.not_found" | "gift_card.rejected" | "membership.not_found" | "enrollment.rejected" | "enrollment.cannot_cancel" | "classes.not_enabled" | "membership.rejected" | "membership.cannot_cancel" | "work_orders.not_enabled" | "work_order.not_found" | "work_order.rejected" | "work_order.stale" | "work_order.payment_rejected" | "work_order_item.not_found" | "work_order_stage.not_found" | "asset.not_found" | "asset.rejected" | "memberships.not_enabled" | "membership.cannot_pause" | "membership.cannot_resume" | "membership.cannot_renew" | "membership.schedule_rejected" | "membership.benefit_rejected" | "class.cannot_cancel" | "enrollment.cannot_move" | "enrollment.attendance_rejected" | "records.not_enabled" | "record_type.not_found" | "record_request.not_found" | "record_request.rejected" | "access.not_enabled" | "access_check.not_found" | "check_in.rejected" | "booking.not_found" | "order.cannot_move" | "order.changed" | "order.rejected" | "order.cannot_change" | "order.payment_rejected" | "payments.not_enabled" | "api_key.owner_missing" | "webhook.invalid_url" | "webhook_endpoint.not_found" | "webhook_endpoint.limit_reached" | "webhook_endpoint.disabled" | "webhook_delivery.not_found" | "webhook_delivery.already_delivered" | "webhook_delivery.in_progress" | "quote.not_found" | "payment.not_found" | "payment.rejected" | "booking.payment_rejected" | "enrollment.payment_rejected" | "live_charge.not_found" | "live_charge.rejected" | "refund.not_found" | "refund.rejected" | "dispute.not_found" | "membership.coupon_rejected" | "invoice.not_found" | "customer.not_found" | "customer.phone_taken" | "customer.document_taken" | "customer.identity_conflict" | "conversation.not_found" | "conversations.not_available" | "conversation.window_closed" | "conversation.held_by_other" | "conversation.send_failed" | "conversation.rejected" | "commerce.not_enabled" | "counter.not_enabled" | "cash_shift.not_found" | "option_answer.not_found" | "request.invalid" | "request.invalid_json" | "request.unsupported_media_type" | "request.too_large" | "request.invalid_cursor" | "request.not_found" | "request.method_not_allowed" | "idempotency.invalid_key" | "idempotency.key_reused" | "idempotency.in_progress" | "rate_limit.exceeded" | "server.error";
   /** What went wrong and how to fix it, for a developer. */
   message: string;
   /** Send this to support to have the request traced. */
@@ -1431,11 +1527,11 @@ export type Error = {
 export type Event = {
   id: string;
   object: "event";
-  type: "order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued";
+  type: "order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "table_bill.opened" | "table_bill.updated" | "table_bill.closed" | "table_reservation.created" | "table_reservation.updated" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued";
   /** A moment in UTC, in ISO 8601. */
   created_at: string;
-  /** What the event is about as it is now, told apart by its `object`: an order, a location's order settings, a product, a booking, a service, a professional, a block, a class session, an enrollment, a membership, a check-in, a customer, a customer record, a conversation, a message, a survey response, a payment, an invoice, a work order or an asset (a credit note is an invoice with `kind: credit_note`). Null when it no longer exists, except a removed block, which is sent as it was, and a deleted product, which is sent as its `id` with `deleted: true`. */
-  data: Order | OrderSettings | Product | ProductDeleted | Booking | Service | Professional | Block | ClassSession | Enrollment | Membership | CheckIn | Customer | CustomerRecord | Conversation | Message | SurveyResponse | Payment | Invoice | WorkOrder | Asset | null;
+  /** What the event is about as it is now, told apart by its `object`: an order, a location's order settings, a product, a booking, a service, a professional, a block, a class session, an enrollment, a membership, a check-in, a customer, a customer record, a conversation, a message, a survey response, a payment, an invoice, a work order, an asset, a table bill or a table reservation (a credit note is an invoice with `kind: credit_note`). Null when it no longer exists, except a removed block, which is sent as it was, and a deleted product, which is sent as its `id` with `deleted: true`. */
+  data: Order | OrderSettings | Product | ProductDeleted | Booking | Service | Professional | Block | ClassSession | Enrollment | Membership | CheckIn | Customer | CustomerRecord | Conversation | Message | SurveyResponse | Payment | Invoice | WorkOrder | Asset | TableBill | TableReservation | null;
 };
 
 export type EventList = {
@@ -1611,7 +1707,7 @@ export type LiveCharge = {
   amount: Money;
   /** What it charges for. */
   pays: {
-    type: "order" | "booking" | "enrollment" | "membership" | "work_order";
+    type: "order" | "booking" | "enrollment" | "membership" | "work_order" | "table_reservation";
     id: string;
   } | null;
   /** When the provider stops offering it. Null where it has no window. */
@@ -1671,7 +1767,7 @@ export type Location = {
   /** How long a customer has to pay ahead for a booking, a class or an order before what was held for them is freed. Null when the location does not collect payments. */
   payment_window_minutes: number | null;
   /** What the location has switched on that the owner's plan includes. An endpoint of a module that is off here answers with its `*.not_enabled` error. */
-  modules: Array<"reservations" | "rentals" | "classes" | "memberships" | "access" | "commerce" | "counter" | "work_orders" | "records" | "payments" | "staff" | "resources" | "analytics" | "advanced_catalog" | "satisfaction_surveys" | "automatic_printing" | "electronic_invoicing">;
+  modules: Array<"reservations" | "rentals" | "classes" | "memberships" | "access" | "commerce" | "counter" | "dining" | "work_orders" | "records" | "payments" | "staff" | "resources" | "analytics" | "advanced_catalog" | "satisfaction_surveys" | "automatic_printing" | "electronic_invoicing">;
   /** A moment in UTC, in ISO 8601. */
   created_at: string;
 };
@@ -2130,7 +2226,8 @@ export type Order = {
   /** `pending_payment` waits for the customer to pay; `confirmed` is an order to prepare; `completed` was delivered; `canceled` and `expired` will not happen. */
   status: "pending_payment" | "confirmed" | "completed" | "canceled" | "expired";
   fulfillment: {
-    mode: "pickup" | "delivery" | "shipping";
+    /** How it reaches the customer; `dine_in` is eaten at a table of the location. */
+    mode: "pickup" | "delivery" | "shipping" | "dine_in";
     /** Where the order is on its way to the customer. */
     status: "pending" | "accepted" | "preparing" | "ready" | "delivering" | "delivered" | "canceled";
     /** When the customer asked for it; null is as soon as possible. */
@@ -2224,6 +2321,18 @@ export type Order = {
   notes: string | null;
   /** Where the order came from: WhatsApp, the panel (`dashboard`), the in-store counter, an import, this API or Wonkka itself. */
   source: "whatsapp" | "dashboard" | "counter" | "import" | "api" | "system";
+  /** Where it is eaten, for a `dine_in` order. Null for any other. */
+  dining: {
+    /** The table it is taken to. Null until they sit down, and on a bill at no table. */
+    table: {
+      id: string;
+      name: string;
+    } | null;
+    /** The table bill it is on. Null until they sit down. */
+    bill_id: string | null;
+    /** The table reservation it was ordered ahead for. */
+    reservation_id: string | null;
+  } | null;
   /** A moment in UTC, in ISO 8601. */
   created_at: string;
   /** A moment in UTC, in ISO 8601. */
@@ -2360,7 +2469,7 @@ export type OrderQuote = {
   object: "order_quote";
   location_id: string;
   fulfillment: {
-    mode: "pickup" | "delivery" | "shipping";
+    mode: "pickup" | "delivery" | "shipping" | "dine_in";
     /** When the order would be for; null is as soon as possible. */
     scheduled_for: string | null;
   };
@@ -2395,8 +2504,8 @@ export type OrderQuote = {
   payment_required: boolean;
   /** Why `POST /orders` would refuse this order as it was sent, though it has a price. Empty when it would be taken, and always empty when it was sent with `override_rules`. */
   blocked_by: Array<{
-    /** `intake_paused`: the business is not taking orders now. `below_minimum`: what goes to an address adds up to less than the minimum. */
-    reason: "intake_paused" | "below_minimum";
+    /** `intake_paused`: the business is not taking orders now. `below_minimum`: what goes to an address adds up to less than the minimum. `off_menu`: something in it is only sold at other hours (`menu_hours` in the order settings). */
+    reason: "intake_paused" | "below_minimum" | "off_menu";
     /** The reason as `order.rejected` would say it, in the workspace's language. */
     detail: string;
   }>;
@@ -2440,6 +2549,18 @@ export type OrderSettings = {
   free_delivery_from: Money | null;
   /** The ways an order can be paid here. `cash` is paid when it is picked up or delivered, never for a shipment. */
   payment_methods: Array<"online" | "online_transfer" | "bank_transfer" | "cash">;
+  /** Parts of the catalog only sold at some hours, on the location's clock. A product in several is sold during each; one in none, at any time. */
+  menu_hours: Array<{
+    name: string;
+    /** The days it runs on in the location's week, 0 being Sunday. */
+    weekdays: Array<number>;
+    hours: {
+      start_time: string;
+      end_time: string;
+    };
+    product_ids: Array<string>;
+    category_ids: Array<string>;
+  }>;
   /** Whether orders are being taken right now. */
   intake: {
     /** Whether the business stopped taking orders for now. Meanwhile the assistant takes none and `POST /orders` answers `order.rejected`, unless the order is sent with `override_rules`. */
@@ -2532,9 +2653,9 @@ export type Payment = {
   reference: string;
   /** Your id for the payment, when your system recorded it. Use it to address the payment as `ext:<external_id>`. */
   external_id: string | null;
-  /** What it pays for: an order, a booking, an enrollment, a membership or a work order, by its `id`. Null for a payment asked for on its own. */
+  /** What it pays for: an order, a booking, an enrollment, a membership, a work order or the deposit of a table reservation, by its `id`. Null for a payment asked for on its own. */
   pays: {
-    type: "order" | "booking" | "enrollment" | "membership" | "work_order";
+    type: "order" | "booking" | "enrollment" | "membership" | "work_order" | "table_reservation";
     id: string;
   } | null;
   customer_id: string | null;
@@ -2647,16 +2768,41 @@ export type Product = {
     id: string;
     name: string;
   } | null;
+  /** Set while the business marked it as run out, whatever its `stock` says: `available` is 0 meanwhile. Null when it is not. One that comes back by itself sends no event. */
+  sold_out: {
+    /** When it comes back by itself. Null: once someone says it is back. */
+    until: string | null;
+  } | null;
   /** Whether customers can be offered the product. */
   active: boolean;
   /** Whether the business recommends it first. */
   featured: boolean;
+  /** For food: who it suits, such as `gluten_free`, and the allergens it contains, such as `contains_milk`. Empty means the business has not said, never that it contains none. */
+  food_labels: Array<"gluten_free" | "vegan" | "vegetarian" | "lactose_free" | "contains_gluten" | "contains_milk" | "contains_egg" | "contains_fish" | "contains_shellfish" | "contains_peanuts" | "contains_nuts" | "contains_soy" | "contains_sesame" | "contains_sulphites">;
   /** What the business asks about each unit ordered, such as its scent or whether the customer brings a container. Send the answers picked in the order's `items[].answers`. Empty when it asks nothing. */
   options: Array<ProductOption>;
   /** A moment in UTC, in ISO 8601. */
   created_at: string;
   /** A moment in UTC, in ISO 8601. */
   updated_at: string;
+};
+
+export type ProductAvailabilityList = {
+  object: "list";
+  data: Array<Product>;
+  /** Send it as `cursor` to read the next page. Null on the last page. */
+  next_cursor: string | null;
+};
+
+export type ProductAvailabilityRequest = {
+  products: Array<{
+    /** The product's `id`, or `ext:` followed by your `external_id`. */
+    product_id: string;
+    /** `false` marks it sold out: nobody can order it, on WhatsApp, the digital menu, the counter or here. `true` puts it back. */
+    available: boolean;
+    /** For one sold out: `today` puts it back by itself the next morning, at 6 on the location's clock; `back` waits until it is made available again. Left out, `today`. */
+    until?: "today" | "back";
+  }>;
 };
 
 export type ProductDeleted = {
@@ -2809,6 +2955,8 @@ export type ProductWrite = {
   description?: string;
   /** Whether the business recommends it first. */
   featured?: boolean;
+  /** For food: who it suits and the allergens it contains. The list replaces the one it had; left out, it stays. A dish that is `gluten_free` cannot also be `contains_gluten`. Families take none: each variant has its own. */
+  food_labels?: Array<"gluten_free" | "vegan" | "vegetarian" | "lactose_free" | "contains_gluten" | "contains_milk" | "contains_egg" | "contains_fish" | "contains_shellfish" | "contains_peanuts" | "contains_nuts" | "contains_soy" | "contains_sesame" | "contains_sulphites">;
   /** `false` withdraws the product: customers are no longer offered it, and its history stays. `true` brings it back. Withdrawing a family withdraws its variants. */
   active?: boolean;
   /** `family` creates or updates a family: a name that groups variants, with no price or stock of its own. `bundle` creates a bundle or turns a product into one: it is sold at its own price and delivers its `components`. Left out, a product sold as is, and a bundle stays a bundle. A product never becomes a family, nor a family a product. */
@@ -2903,6 +3051,11 @@ export type Promotion = {
   payment_methods: Array<"online" | "online_transfer" | "bank_transfer" | "cash">;
   /** The days it runs on in the location's week, 0 being Sunday. */
   weekdays: Array<number>;
+  /** The hours it runs at on those days, on the location's clock; null is all day. Hours that end at or before they start go on past midnight. */
+  hours: {
+    start_time: string;
+    end_time: string;
+  } | null;
   /** When it applies, no other promotion runs on the same order. */
   exclusive: boolean;
 };
@@ -3368,6 +3521,282 @@ export type SurveyResponseList = {
   next_cursor: string | null;
 };
 
+/** When a group gets a table on a day. */
+export type TableAvailability = {
+  object: "table_availability";
+  location_id: string;
+  /** The day, as `YYYY-MM-DD` in the location's time zone. */
+  date: string;
+  guests: number;
+  /** The time zone the location keeps its hours in. */
+  timezone: string;
+  /** The day's times. Empty when the location is closed. */
+  times: Array<{
+    /** A moment in UTC, in ISO 8601. */
+    starts_at: string;
+    /** The same, on the location's clock. */
+    time: string;
+    /** Whether a table for them is free and a customer may still reserve that time. */
+    available: boolean;
+  }>;
+};
+
+/** What the people at a table owe, from when they sit until they leave. */
+export type TableBill = {
+  id: string;
+  object: "table_bill";
+  location_id: string;
+  /** `open` while people are at the table; `closed` once it was freed. */
+  status: "open" | "closed";
+  /** Where they sit. Null for a bill at no table, as one kept at the bar. */
+  table: {
+    id: string;
+    name: string;
+  } | null;
+  /** Who it is for, when it was opened at no table. It stays once they sit down. */
+  name: string | null;
+  /** People at the table. Null until someone says. */
+  guests: number | null;
+  /** Of them, those who pay no cover charge, such as children. */
+  exempt_guests: number;
+  /** Who serves it, the first one first. */
+  waiters: Array<{
+    id: string;
+    name: string;
+  }>;
+  /** The orders on it, oldest first, without the cancelled ones. Read one's items with `GET /orders/{id}`. */
+  orders: Array<{
+    id: string;
+    reference: string;
+    total: Money;
+    balance: Money;
+  }>;
+  /** The discount code all its orders are priced with. */
+  discount_code: string | null;
+  /** What its orders add up to, cover charge included. */
+  total: Money;
+  /** What was collected of it, less what was given back. */
+  paid: Money;
+  /** What is still owed. */
+  balance: Money;
+  /** What was left as a tip. It is never part of `total`. */
+  tips: Money;
+  /** They asked for someone at the table, and for what. Null once attended. */
+  call: {
+    /** A moment in UTC, in ISO 8601. */
+    requested_at: string;
+    reason: string;
+  } | null;
+  /** When they asked for the bill. */
+  bill_requested_at: string | null;
+  /** A moment in UTC, in ISO 8601. */
+  opened_at: string;
+  closed_at: string | null;
+  /** A moment in UTC, in ISO 8601. */
+  created_at: string;
+  /** When the bill itself last changed. Its orders and their payments keep their own. */
+  updated_at: string;
+};
+
+export type TableBillCreate = {
+  /** The table, from `GET /tables`. Leave it out and send `name` for a bill at no table. */
+  table_id?: string;
+  /** Who a bill at no table is for, as one kept at the bar. It has at least one letter. `moveTableBill` takes it to a table once they sit down. */
+  name?: string;
+  /** People at the table, whom the cover charge counts. */
+  guests?: number;
+  /** Of them, those who pay no cover charge. */
+  exempt_guests?: number;
+  /** Who serves it, from `waiters` of `GET /dining-settings`. */
+  waiter_ids?: Array<string>;
+};
+
+export type TableBillList = {
+  object: "list";
+  data: Array<TableBill>;
+  /** Send it as `cursor` to read the next page. Null on the last page. */
+  next_cursor: string | null;
+};
+
+export type TableBillMove = {
+  /** Where they sit now. A table with an open bill of its own joins it. */
+  table_id: string;
+};
+
+export type TableBillOrder = {
+  /** Your own id for the order. Sending the same one again places nothing new and answers with the order already placed, so a retry is safe. */
+  external_id?: string;
+  /** Who orders: the customer's `id`, or `ext:` followed by your `external_id`. Left out, nobody in particular. */
+  customer_id?: string;
+  items: Array<{
+    /** The product's `id`, or `ext:` followed by your `external_id`. */
+    product_id: string;
+    quantity: number;
+    notes?: string;
+    /** The answers to the product's `options`. An option left unanswered takes its default; a required one without a default must be answered. */
+    answers?: Array<{
+      /** The `id` of an answer of one of the product's `options`. */
+      answer_id: string;
+      /** How many units of the line take it. Left out, all of them. */
+      quantity?: number;
+    }>;
+  }>;
+  /** For the kitchen, about the whole order. */
+  notes?: string;
+};
+
+export type TableBillPayment = {
+  /** How it was paid. */
+  method: "cash" | "bank_transfer" | "card" | "other";
+  /** What was collected, without the tip. Left out, it is everything the bill still owes. It pays the oldest orders first. */
+  amount?: {
+    amount: number;
+    currency: string;
+  };
+  /** What they left on top, kept apart from the sale. */
+  tip?: {
+    amount: {
+      amount: number;
+      currency: string;
+    };
+    /** How the tip was left. Left out, like the payment. */
+    method?: "cash" | "bank_transfer" | "card" | "other";
+    /** Whose it is, shared in equal parts. Left out, of who serves the table; with nobody serving, the whole team's. */
+    waiter_ids?: Array<string>;
+  };
+  /** `true` frees the table once nothing is owed. Left out, it stays open. */
+  close?: boolean;
+  /** Your id for the payment. Sending the same one again records nothing new, so a retry is safe. */
+  external_id?: string;
+  note?: string;
+};
+
+export type TableBillUpdate = {
+  /** People at the table now. Their cover charges are added to the bill or taken off it. */
+  guests?: number;
+  /** Of them, those who pay no cover charge. */
+  exempt_guests?: number;
+  /** Who serves it from now on, all of them. */
+  waiter_ids?: Array<string>;
+  /** `true` tells the team the table asked for the bill; `false` that somebody took it. */
+  bill_requested?: boolean;
+  /** Somebody went to the table that was calling. */
+  call_answered?: true;
+};
+
+/** A table kept for a customer. */
+export type TableReservation = {
+  id: string;
+  object: "table_reservation";
+  /** Its number, as the business and the customer read it. */
+  reference: string;
+  /** Your own id for it, when your system made it. Use it to address the reservation as `ext:<external_id>`. */
+  external_id: string | null;
+  location_id: string;
+  /** `awaiting_deposit` waits for the customer to pay to keep the table, until `expires_at`; `confirmed` keeps it; `seated` arrived; `no_show` did not come; `canceled` will not happen. */
+  status: "awaiting_deposit" | "confirmed" | "seated" | "no_show" | "canceled";
+  customer: {
+    id: string;
+    external_id: string | null;
+    name: string | null;
+    phone: string | null;
+  };
+  guests: number;
+  /** A moment in UTC, in ISO 8601. */
+  starts_at: string;
+  /** Until when the table is kept for them. */
+  ends_at: string;
+  /** The table the team gave them. Null: any that is free when they come. */
+  table: {
+    id: string;
+    name: string;
+  } | null;
+  /** The part of the room they asked for. Null: any. */
+  area: {
+    id: string;
+    name: string;
+  } | null;
+  notes: string | null;
+  /** What they pay to keep the table, taken off their bill. Null when nothing was asked. */
+  deposit: {
+    total: Money;
+    /** What the business collected and still keeps, online or by hand: everything collected less `refunded`. */
+    paid: Money;
+    /** What was given back to the customer, of what they had paid. */
+    refunded: Money;
+    /** What is still owed: `total` less everything collected, which is `paid` plus `refunded`, and never below 0. A refund does not reopen the debt: paid in full and then refunded in full, it reads `paid` 0, `refunded` the total and `balance` 0. */
+    balance: Money;
+  } | null;
+  /** The table bill opened when they sat down. */
+  bill_id: string | null;
+  /** Where it came from: WhatsApp, the panel (`dashboard`) or this API, mostly. */
+  source: "whatsapp" | "dashboard" | "counter" | "import" | "api" | "system";
+  /** Until when the deposit can be paid. */
+  expires_at: string | null;
+  seated_at: string | null;
+  no_show_at: string | null;
+  canceled_at: string | null;
+  /** A moment in UTC, in ISO 8601. */
+  created_at: string;
+  /** A moment in UTC, in ISO 8601. */
+  updated_at: string;
+};
+
+export type TableReservationCancel = {
+  /** Whether the customer is told on WhatsApp. Left out, they are. */
+  notify_customer?: boolean;
+};
+
+export type TableReservationCreate = {
+  /** Your own id for the reservation. Sending the same one again makes nothing new and answers with the one already made, so a retry is safe. */
+  external_id?: string;
+  /** Who it is for: the customer's `id`, or `ext:` followed by your `external_id`. Create the customer first with `PUT /customers/{id}`. */
+  customer_id: string;
+  /** When they come, in ISO 8601: one of the times of `GET /table-availability`. */
+  starts_at: string;
+  guests: number;
+  /** A table for them, from `GET /tables`. Left out, any that is free when they come. */
+  table_id?: string;
+  /** The part of the room they asked for, from `areas` of `GET /dining-settings`. Left out, any. */
+  area_id?: string;
+  /** What they asked for. */
+  notes?: string;
+  /** Whether the customer is told on WhatsApp. Left out, they are. */
+  notify_customer?: boolean;
+  /** For a system the team operates: `true` reserves as the team can, over a full room, outside the hours and past what customers may reserve on their own. Left out, `false`. */
+  override_rules?: boolean;
+};
+
+export type TableReservationList = {
+  object: "list";
+  data: Array<TableReservation>;
+  /** Send it as `cursor` to read the next page. Null on the last page. */
+  next_cursor: string | null;
+};
+
+export type TableReservationSeat = {
+  /** The table they sit at. */
+  table_id: string;
+  /** `true` sits them at a table that is taken, on its bill. Left out, a taken table is refused. */
+  join?: boolean;
+};
+
+export type TableReservationUpdate = {
+  /** When they come now, in ISO 8601. */
+  starts_at?: string;
+  guests?: number;
+  /** Another table for them; `null` leaves it for when they come. */
+  table_id?: string | null;
+  /** Another part of the room; `null` is any. */
+  area_id?: string | null;
+  /** What they asked for; `null` clears it. */
+  notes?: string | null;
+  /** Whether a customer whose time changed is told on WhatsApp. Left out, they are. */
+  notify_customer?: boolean;
+  /** For a system the team operates: `true` reserves as the team can, over a full room, outside the hours and past what customers may reserve on their own. Left out, `false`. */
+  override_rules?: boolean;
+};
+
 /** One event on its way to one of your endpoints. */
 export type WebhookDelivery = {
   id: string;
@@ -3406,7 +3835,7 @@ export type WebhookEndpoint = {
   name: string;
   url: string;
   /** The event types it hears about. Empty, for an endpoint made in the panel, is every event except `message.received` and `record.completed`. */
-  events: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
+  events: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "table_bill.opened" | "table_bill.updated" | "table_bill.closed" | "table_reservation.created" | "table_reservation.updated" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
   /** The location it is held to when a key held to one location made it: it then hears only that location's events and workspace-level ones. Null: every location. */
   location_id: string | null;
   /** `active` receives events; `failing` did not answer the last ones and is still tried; `disabled` receives nothing, switched off by you or after failing for days. */
@@ -3423,7 +3852,7 @@ export type WebhookEndpointCreate = {
   /** A public `https` address of yours. */
   url: string;
   /** The event types it hears about. The key must be able to read each one: an event needs the read scope of what it is about, and naming one the key cannot read answers `auth.insufficient_scope`. Empty is every event the key may read, written out in the answer's `events`, except `message.received` and `record.completed`, which have to be named. */
-  events?: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
+  events?: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "table_bill.opened" | "table_bill.updated" | "table_bill.closed" | "table_reservation.created" | "table_reservation.updated" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
 };
 
 /** A new webhook endpoint, with its signing secret. */
@@ -3433,7 +3862,7 @@ export type WebhookEndpointCreated = {
   name: string;
   url: string;
   /** The event types it hears about. Empty, for an endpoint made in the panel, is every event except `message.received` and `record.completed`. */
-  events: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
+  events: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "table_bill.opened" | "table_bill.updated" | "table_bill.closed" | "table_reservation.created" | "table_reservation.updated" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
   /** The location it is held to when a key held to one location made it: it then hears only that location's events and workspace-level ones. Null: every location. */
   location_id: string | null;
   /** `active` receives events; `failing` did not answer the last ones and is still tried; `disabled` receives nothing, switched off by you or after failing for days. */
@@ -3463,7 +3892,7 @@ export type WebhookEndpointUpdate = {
   /** `false` switches it off; `true` switches it back on with a clean record. */
   enabled?: boolean;
   /** The event types it hears about. The key must be able to read each one: an event needs the read scope of what it is about, and naming one the key cannot read answers `auth.insufficient_scope`. Empty is every event the key may read, written out in the answer's `events`, except `message.received` and `record.completed`, which have to be named. */
-  events?: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
+  events?: Array<"order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "table_bill.opened" | "table_bill.updated" | "table_bill.closed" | "table_reservation.created" | "table_reservation.updated" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued">;
 };
 
 /** How an endpoint answered a test event. */
@@ -3719,6 +4148,9 @@ export class Wonkka {
     /** List a product's stock adjustments. */
     listStockAdjustments: (id: string, query: { limit?: number; cursor?: string; location_id?: string } = {}): Promise<StockAdjustmentList> =>
       this.#client.request("GET", `/products/${pathId(id)}/stock-adjustments`, { query }),
+    /** Mark products as sold out or available. */
+    setAvailability: (body: ProductAvailabilityRequest, query: { location_id?: string } = {}): Promise<ProductAvailabilityList> =>
+      this.#client.request("POST", "/products/availability", { body, query }),
     /** Mark option answers sold out or back. */
     setOptionAnswersAvailability: (body: OptionAnswerAvailabilityRequest, query: { location_id?: string } = {}): Promise<OptionAnswerAvailabilityList> =>
       this.#client.request("POST", "/product-options/availability", { body, query }),
@@ -4065,7 +4497,7 @@ export class Wonkka {
 
   readonly payments = {
     /** List payments. */
-    list: (query: { limit?: number; cursor?: string; location_id?: string; status?: "pending" | "pending_review" | "paid" | "refund_processing" | "refunded" | "disputed" | "failed" | "canceled" | "expired"; method?: "cash" | "bank_transfer" | "card" | "other"; paid_after?: string; paid_before?: string; order_id?: string; booking_id?: string; enrollment_id?: string; membership_id?: string; work_order_id?: string; customer_id?: string } = {}): Promise<PaymentList> =>
+    list: (query: { limit?: number; cursor?: string; location_id?: string; status?: "pending" | "pending_review" | "paid" | "refund_processing" | "refunded" | "disputed" | "failed" | "canceled" | "expired"; method?: "cash" | "bank_transfer" | "card" | "other"; paid_after?: string; paid_before?: string; order_id?: string; booking_id?: string; enrollment_id?: string; membership_id?: string; work_order_id?: string; table_reservation_id?: string; customer_id?: string } = {}): Promise<PaymentList> =>
       this.#client.request("GET", "/payments", { query }),
     /** Retrieve a payment. */
     retrieve: (id: string): Promise<Payment> =>
@@ -4171,6 +4603,63 @@ export class Wonkka {
       this.#client.request("POST", `/work-orders/${pathId(id)}/payments`, { body }),
   };
 
+  readonly diningRoom = {
+    /** List tables. */
+    listTables: (query: { location_id?: string } = {}): Promise<DiningTableList> =>
+      this.#client.request("GET", "/tables", { query }),
+    /** Retrieve the dining room's settings. */
+    retrieveDiningSettings: (query: { location_id?: string } = {}): Promise<DiningSettings> =>
+      this.#client.request("GET", "/dining-settings", { query }),
+    /** List table bills. */
+    listTableBills: (query: { limit?: number; cursor?: string; location_id?: string; status?: "open" | "closed"; table_id?: string; opened_after?: string } = {}): Promise<TableBillList> =>
+      this.#client.request("GET", "/table-bills", { query }),
+    /** Retrieve a table bill. */
+    retrieveTableBill: (id: string): Promise<TableBill> =>
+      this.#client.request("GET", `/table-bills/${pathId(id)}`),
+    /** Open a table's bill. */
+    openTableBill: (body: TableBillCreate, query: { location_id?: string } = {}): Promise<TableBill> =>
+      this.#client.request("POST", "/table-bills", { body, query }),
+    /** Update a table bill. */
+    updateTableBill: (id: string, body: TableBillUpdate): Promise<TableBill> =>
+      this.#client.request("POST", `/table-bills/${pathId(id)}`, { body }),
+    /** Order for a table. */
+    createTableBillOrder: (id: string, body: TableBillOrder): Promise<Order> =>
+      this.#client.request("POST", `/table-bills/${pathId(id)}/orders`, { body }),
+    /** Move a bill to another table. */
+    moveTableBill: (id: string, body: TableBillMove): Promise<TableBill> =>
+      this.#client.request("POST", `/table-bills/${pathId(id)}/move`, { body }),
+    /** Record a table's payment. */
+    recordTableBillPayment: (id: string, body: TableBillPayment): Promise<TableBill> =>
+      this.#client.request("POST", `/table-bills/${pathId(id)}/payments`, { body }),
+    /** Close a table's bill. */
+    closeTableBill: (id: string, body: {}): Promise<TableBill> =>
+      this.#client.request("POST", `/table-bills/${pathId(id)}/close`, { body }),
+    /** Retrieve the free times for a table. */
+    retrieveTableAvailability: (query: { location_id?: string; date: string; guests: number; area_id?: string }): Promise<TableAvailability> =>
+      this.#client.request("GET", "/table-availability", { query }),
+    /** List table reservations. */
+    listTableReservations: (query: { limit?: number; cursor?: string; location_id?: string; status?: "awaiting_deposit" | "confirmed" | "seated" | "no_show" | "canceled"; starts_after?: string; starts_before?: string; customer_id?: string } = {}): Promise<TableReservationList> =>
+      this.#client.request("GET", "/table-reservations", { query }),
+    /** Retrieve a table reservation. */
+    retrieveTableReservation: (id: string): Promise<TableReservation> =>
+      this.#client.request("GET", `/table-reservations/${pathId(id)}`),
+    /** Reserve a table. */
+    createTableReservation: (body: TableReservationCreate, query: { location_id?: string } = {}): Promise<TableReservation> =>
+      this.#client.request("POST", "/table-reservations", { body, query }),
+    /** Update a table reservation. */
+    updateTableReservation: (id: string, body: TableReservationUpdate): Promise<TableReservation> =>
+      this.#client.request("POST", `/table-reservations/${pathId(id)}`, { body }),
+    /** Cancel a table reservation. */
+    cancelTableReservation: (id: string, body: TableReservationCancel): Promise<TableReservation> =>
+      this.#client.request("POST", `/table-reservations/${pathId(id)}/cancel`, { body }),
+    /** Seat a table reservation. */
+    seatTableReservation: (id: string, body: TableReservationSeat): Promise<TableReservation> =>
+      this.#client.request("POST", `/table-reservations/${pathId(id)}/seat`, { body }),
+    /** Mark a table reservation as a no-show. */
+    markTableReservationNoShow: (id: string, body: {}): Promise<TableReservation> =>
+      this.#client.request("POST", `/table-reservations/${pathId(id)}/no-show`, { body }),
+  };
+
   readonly invoices = {
     /** List invoices. */
     list: (query: { limit?: number; cursor?: string; location_id?: string; kind?: "invoice" | "credit_note"; payment_id?: string; customer_id?: string } = {}): Promise<InvoiceList> =>
@@ -4206,7 +4695,7 @@ export class Wonkka {
 
   readonly events = {
     /** List events. */
-    list: (query: { limit?: number; cursor?: string; type?: "order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued" } = {}): Promise<EventList> =>
+    list: (query: { limit?: number; cursor?: string; type?: "order.created" | "order.updated" | "order.overdue" | "order_intake.updated" | "product.created" | "product.updated" | "product.deleted" | "product.stock_changed" | "table_bill.opened" | "table_bill.updated" | "table_bill.closed" | "table_reservation.created" | "table_reservation.updated" | "booking.created" | "booking.updated" | "class_session.created" | "class_session.updated" | "enrollment.created" | "enrollment.updated" | "enrollment.waitlist_offered" | "membership.created" | "membership.updated" | "membership.payment_due" | "membership.payment_paid" | "membership.expired" | "membership.plan_change_requested" | "membership.renewal_requested" | "check_in.created" | "work_order.created" | "work_order.updated" | "asset.created" | "asset.updated" | "service.created" | "service.updated" | "professional.created" | "professional.updated" | "block.created" | "block.deleted" | "customer.created" | "customer.updated" | "record.completed" | "conversation.handoff_requested" | "conversation.resolved" | "message.received" | "survey.responded" | "payment.created" | "payment.paid" | "payment.failed" | "payment.expired" | "payment.canceled" | "payment.refunded" | "payment.review_required" | "payment.disputed" | "invoice.issued" | "credit_note.issued" } = {}): Promise<EventList> =>
       this.#client.request("GET", "/events", { query }),
   };
 }
